@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.finalityframework.FinalityManager</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Finality Manager</name>
+  <summary>Manage Finality game instances and mods</summary>
+  <summary xml:lang="zh_CN">管理 Finality 游戏实例与模组</summary>
+  <summary xml:lang="zh_TW">管理 Finality 遊戲實例與模組</summary>
+  <description>
+    <p>
+      Finality Manager is a desktop manager for Age of History II Definitive Edition
+      and Age of History 3 instances, playlists and mods. It embeds the Finality Loader
+      and provides a Qt Quick interface with native FluentWinUI3 styling on
+      Windows and the Basic Qt Quick Controls style on Linux.
+    </p>
+    <p>
+      It supports automatic Steam library detection, per-instance playlists, local and
+      Steam Workshop mod management, Android builds, launch script generation and
+      live loader logs in Simplified Chinese, Traditional Chinese and English.
+    </p>
+    <ul>
+      <li>Detect and manage Age of History instances and Steam libraries</li>
+      <li>Create playlists and choose enabled mods for each launch</li>
+      <li>Launch the game with the embedded Finality Loader and inspect live logs</li>
+      <li>Choose custom backgrounds, themes and interface languages</li>
+    </ul>
+  </description>
+  <developer id="io.github.finalityframework">
+    <name>Finality Team</name>
+  </developer>
+  <url type="homepage">https://github.com/Finality-Framework</url>
+  <launchable type="desktop-id">io.github.finalityframework.FinalityManager.desktop</launchable>
+  <provides>
+    <binary>finality-manager-qt</binary>
+  </provides>
+  <categories>
+    <category>Game</category>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>Finality</keyword>
+    <keyword>Age of History</keyword>
+    <keyword>mods</keyword>
+    <keyword>playlist</keyword>
+  </keywords>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-26">
+      <description>
+        <p>Rust rewrite with FluentWinUI3 on Windows, Basic style fallback on Linux, Windows cross-build and Linux packaging.</p>
+      </description>
+    </release>
+  </releases>
+</component>

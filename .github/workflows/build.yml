@@ -1,0 +1,133 @@
+name: Build
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux build, tests and packages
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config \
+            libgl1-mesa-dev libxkbcommon-dev libx11-dev libxext-dev \
+            libxrender-dev libfontconfig1-dev libfreetype-dev \
+            libxcb1-dev libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxkbcommon-x11-0
+          sudo apt-get install -y 7zip || sudo apt-get install -y p7zip-full
+          if ! command -v 7z >/dev/null 2>&1; then
+            sudo ln -s "$(command -v 7zz)" /usr/local/bin/7z
+          fi
+
+      - name: Install Qt 6.8.2
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.2'
+          host: 'linux'
+          target: 'desktop'
+          arch: 'linux_gcc_64'
+          cache: true
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: linux-cargo-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build
+        run: make -j2 QMAKE="$QT_ROOT_DIR/bin/qmake"
+
+      - name: Run tests
+        run: make test QMAKE="$QT_ROOT_DIR/bin/qmake"
+
+      - name: Build Linux packages
+        run: |
+          make tar.gz QMAKE="$QT_ROOT_DIR/bin/qmake"
+          make deb QMAKE="$QT_ROOT_DIR/bin/qmake"
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: finality-manager-qt-linux-x86_64
+          path: |
+            build/finality-manager-qt
+            dist/finality-manager-qt-*-linux-x86_64.tar.gz
+            dist/finality-manager-qt_*_amd64.deb
+          if-no-files-found: error
+
+  windows:
+    name: Windows cross-build and installer
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential curl pkg-config zstd \
+            gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 \
+            binutils-mingw-w64-x86-64 mingw-w64-x86-64-dev nsis
+          sudo apt-get install -y 7zip || sudo apt-get install -y p7zip-full
+          if ! command -v 7z >/dev/null 2>&1; then
+            sudo ln -s "$(command -v 7zz)" /usr/local/bin/7z
+          fi
+
+      - name: Install Qt 6.8.2 host tools
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.2'
+          host: 'linux'
+          target: 'desktop'
+          arch: 'linux_gcc_64'
+          cache: true
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: windows-cargo-${{ hashFiles('Cargo.lock') }}
+
+      - name: Cache Qt Windows download
+        uses: actions/cache@v4
+        with:
+          path: build/win-deps
+          key: windows-qt-${{ hashFiles('scripts/prepare-windows-deps.sh') }}
+
+      - name: Build Windows deploy and installer
+        run: |
+          export HOST_QMAKE="$QT_ROOT_DIR/bin/qmake"
+          make windows-dist QMAKE="$QT_ROOT_DIR/bin/qmake"
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: finality-manager-qt-windows-x86_64
+          path: dist/finality-manager-qt-*-windows-x86_64-setup.exe
+          if-no-files-found: error

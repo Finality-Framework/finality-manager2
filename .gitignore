@@ -1,0 +1,7 @@
+/build/
+/dist/
+/target/
+.qmlls.ini
+packaging/pkg/
+packaging/src/
+packaging/*.pkg.tar.*

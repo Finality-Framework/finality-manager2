@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Finality Manager
+Comment=Manage Finality game instances and mods
+Exec=finality-manager-qt
+Icon=io.github.finalityframework.FinalityManager
+Terminal=false
+Categories=Game;Utility;
+StartupWMClass=io.github.finalityframework.FinalityManager

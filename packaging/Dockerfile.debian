@@ -1,0 +1,13 @@
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential make cargo rustc pkg-config file \
+        qt6-base-dev qt6-declarative-dev \
+        qml6-module-qml qml6-module-qtqml qml6-module-qtqml-models \
+        qml6-module-qtqml-workerscript qml6-module-qtquick \
+        qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
+        qml6-module-qtquick-layouts qml6-module-qtquick-templates \
+        qml6-module-qtquick-window qml6-module-qtquick-shapes \
+        qml6-module-qtquick-effects qml6-module-qt-labs-folderlistmodel \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+ENTRYPOINT ["/src/finality-manager-qt/packaging/package-deb.sh"]

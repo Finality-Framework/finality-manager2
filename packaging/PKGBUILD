@@ -1,0 +1,28 @@
+pkgname=finality-manager-qt
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Manager for Finality game instances and mods'
+arch=('x86_64' 'aarch64')
+url='https://github.com/Finality-Framework'
+license=('GPL-3.0-only')
+depends=('gcc-libs' 'glibc' 'qt6-base' 'qt6-declarative')
+optdepends=('qt6-wayland: native Wayland support' 'qt6-translations: Qt dialog translations')
+makedepends=('rust')
+source=('finality-source.tar.gz')
+sha256sums=('@SOURCE_SHA256@')
+
+build() {
+    # CXX-Qt's generated C++ static libraries are linked through Cargo build
+    # script metadata; makepkg's global RUSTFLAGS override can break that
+    # link step, so use the project's own release profile here.
+    unset RUSTFLAGS CFLAGS CXXFLAGS LDFLAGS
+    make -C "$srcdir/finality-manager-qt" \
+        BUILD_DIR="$srcdir/build" VERSION="$pkgver" PREFIX=/usr
+}
+
+package() {
+    make -C "$srcdir/finality-manager-qt" \
+        BUILD_DIR="$srcdir/build" VERSION="$pkgver" PREFIX=/usr \
+        DESTDIR="$pkgdir" install
+    install -Dm644 "$srcdir/finality-manager2/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

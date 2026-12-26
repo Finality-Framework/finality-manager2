@@ -1,0 +1,37 @@
+app-id: io.github.finalityframework.FinalityManager
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: finality-manager-qt
+
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=host
+
+modules:
+  - name: finality-manager
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/finality-manager/cargo-home
+      build-args:
+        - --share=network
+    build-commands:
+      - make -j"$(nproc)"
+      - make install PREFIX=/app
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - .git
+          - build
+          - dist
+          - target
+          - packaging/pkg
+          - packaging/src
