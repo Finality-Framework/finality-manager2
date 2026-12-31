@@ -114,6 +114,11 @@ ApplicationWindow {
             screens.push(page)
     }
 
+    function openPlaylistEditor() {
+        if (screens.depth >= 1 && !screens.busy)
+            screens.push(modEditorPage)
+    }
+
     function notify(message, title) {
         notice.title = title || window.title
         notice.message = message
@@ -133,6 +138,8 @@ ApplicationWindow {
         else
             showMaximized()
     }
+
+    Component.onCompleted: backend.check_updates()
 
     onClosing: close => {
         if (backend.running) {
@@ -166,6 +173,11 @@ ApplicationWindow {
         }
         function onLog_opened(name) { liveLog.openLog(name) }
         function onLog_output(text) { liveLog.appendOutput(text) }
+        function onUpdate_available(version, url) {
+            updateDialog.latestVersion = version
+            updateDialog.url = url
+            updateDialog.open()
+        }
         function onRunningChanged() {
             if (!window.backend.running && window.quitWhenStopped)
                 Qt.callLater(window.close)
@@ -451,6 +463,7 @@ ApplicationWindow {
         }
     }
     Component { id: managePage; ManagePage { shell: window } }
+    Component { id: modEditorPage; ModEditor { shell: window } }
     Component { id: instancePage; InstancePage { shell: window } }
     Component { id: settingsPage; SettingsPage { shell: window } }
 
@@ -490,6 +503,31 @@ ApplicationWindow {
         Label { text: notice.message; textFormat: Text.PlainText; wrapMode: Text.Wrap }
         footer: DialogButtonBox {
             Button { text: window.trKey("button.ok"); DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
+        }
+    }
+    Dialog {
+        id: updateDialog
+        property string latestVersion
+        property string url: "https://finality.aoh.moe"
+        anchors.centerIn: parent
+        modal: true
+        title: window.trKey("update.title")
+        width: Math.min(460, window.width - 32)
+        contentItem: Label {
+            text: window.trKey("update.message").replace("%s", updateDialog.latestVersion).replace("%s", window.backend.version)
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+        }
+        onAccepted: window.backend.open_url(updateDialog.url)
+        footer: DialogButtonBox {
+            Button {
+                text: window.trKey("update.later")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+            Button {
+                text: window.trKey("update.open")
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
         }
     }
     Dialog {

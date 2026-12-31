@@ -24,6 +24,7 @@ use crate::mods::{self, Mod};
 use crate::platform;
 use crate::playlists::{self, Playlist};
 use crate::settings;
+use crate::updater;
 
 #[cxx_qt::bridge]
 pub mod ffi {
@@ -47,6 +48,10 @@ pub mod ffi {
         fn finalitySettingSync();
         #[rust_name = "finality_open_path"]
         fn finalityOpenPath(path: &QString) -> bool;
+        #[rust_name = "finality_open_url"]
+        fn finalityOpenUrl(url: &QString) -> bool;
+        #[rust_name = "finality_http_get"]
+        fn finalityHttpGet(url: &QString, timeout_ms: i32) -> QString;
         #[rust_name = "finality_image_readable"]
         fn finalityImageReadable(path: &QString) -> bool;
         #[rust_name = "finality_set_locale"]
@@ -164,6 +169,18 @@ pub mod ffi {
         fn open_log(self: Pin<&mut Manager>, path: &QString);
 
         #[qinvokable]
+        fn open_path(self: Pin<&mut Manager>, path: &QString);
+
+        #[qinvokable]
+        fn open_url(self: Pin<&mut Manager>, url: &QString);
+
+        #[qinvokable]
+        fn add_mod(self: Pin<&mut Manager>, url: &QUrl);
+
+        #[qinvokable]
+        fn check_updates(self: Pin<&mut Manager>);
+
+        #[qinvokable]
         fn export_mods(self: Pin<&mut Manager>, scripts: bool);
 
         #[qinvokable]
@@ -186,6 +203,9 @@ pub mod ffi {
 
         #[qsignal]
         fn log_output(self: Pin<&mut Manager>, text: &QString);
+
+        #[qsignal]
+        fn update_available(self: Pin<&mut Manager>, version: &QString, url: &QString);
     }
 
     impl cxx_qt::Threading for Manager {}
@@ -267,6 +287,7 @@ pub struct ManagerRust {
     mod_count: i32,
     log_files: Vec<LogFile>,
     process: ProcessControl,
+    update_checked: bool,
 }
 
 impl Default for ManagerRust {
@@ -315,6 +336,7 @@ impl Default for ManagerRust {
             mod_count: 0,
             log_files: Vec::new(),
             process: ProcessControl::default(),
+            update_checked: false,
         };
 
         for path in config.paths {
@@ -619,6 +641,7 @@ impl ManagerRust {
         let mut rows = Vec::with_capacity(installed.len());
         for mod_info in &installed {
             let identifier = mods::mod_id_from_path(&game.path, &mod_info.path);
+            let icon = mod_icon_url(&mod_info.path);
             rows.push(json!({
                 "name": mod_info.name,
                 "identifier": identifier,
@@ -627,6 +650,10 @@ impl ManagerRust {
                 "description": mod_info.description,
                 "workshop": mod_info.kind == mods::MOD_KIND_WORKSHOP,
                 "selected": enabled.contains(identifier.as_str()),
+                "path": platform::native_path(&mod_info.path),
+                "version": mod_info.version,
+                "author": mod_info.author,
+                "icon": icon,
             }));
         }
         rows
@@ -790,6 +817,55 @@ impl ManagerRust {
         self.update_playlists();
     }
 
+    fn add_mod_internal(&mut self, source: &str) -> Option<String> {
+        let Some(game) = self.current_game().cloned() else {
+            return Some(label(&self.locale, "instance.none"));
+        };
+        let source_path = Path::new(source);
+        if !source_path.is_dir() {
+            return Some(label(&self.locale, "mods.add_failed"));
+        }
+        let Some(name) = source_path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .map(str::to_string)
+        else {
+            return Some(label(&self.locale, "mods.add_failed"));
+        };
+        if name == "mods" {
+            return Some(label(&self.locale, "mods.add_failed"));
+        }
+        let mods_dir = Path::new(&game.path).join("mods");
+        if fs::create_dir_all(&mods_dir).is_err() {
+            return Some(label(&self.locale, "mods.add_failed"));
+        }
+        let target = mods_dir.join(&name);
+        if target.exists() {
+            return Some(i18n::format_percent_s(
+                &label(&self.locale, "mods.add_exists"),
+                &name,
+            ));
+        }
+        if let (Ok(canonical_source), Ok(canonical_mods)) =
+            (fs::canonicalize(source_path), fs::canonicalize(&mods_dir))
+        {
+            if canonical_source.starts_with(&canonical_mods) {
+                return Some(i18n::format_percent_s(
+                    &label(&self.locale, "mods.add_exists"),
+                    &name,
+                ));
+            }
+        }
+        if copy_dir_recursive(source_path, &target).is_err() {
+            let _ = fs::remove_dir_all(&target);
+            return Some(label(&self.locale, "mods.add_failed"));
+        }
+        Some(i18n::format_percent_s(
+            &label(&self.locale, "mods.added"),
+            &name,
+        ))
+    }
+
     fn rename_game_internal(&mut self, input: &str) -> Option<String> {
         let name = input.trim();
         let Some(game) = self.current_game().cloned() else {
@@ -897,6 +973,33 @@ impl ManagerRust {
         settings::apply_color_scheme(self.theme);
     }
 
+}
+
+fn mod_icon_url(path: &str) -> String {
+    let root = Path::new(path);
+    for name in ["logo.png", "icon.png", "logo.jpg", "icon.jpg"] {
+        let candidate = root.join(name);
+        if candidate.is_file() {
+            return settings::local_file_url(&candidate.to_string_lossy());
+        }
+    }
+    String::new()
+}
+
+fn copy_dir_recursive(source: &Path, target: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(target)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let source_path = entry.path();
+        let target_path = target.join(entry.file_name());
+        let metadata = entry.metadata()?;
+        if metadata.is_dir() {
+            copy_dir_recursive(&source_path, &target_path)?;
+        } else if metadata.is_file() {
+            fs::copy(&source_path, &target_path)?;
+        }
+    }
+    Ok(())
 }
 
 fn decode_stream(pending: &mut Vec<u8>, chunk: &[u8], eof: bool) -> String {
@@ -1294,6 +1397,64 @@ impl ffi::Manager {
             let message = i18n::format_arg1(&template, &path_string);
             self.as_mut().notice(&QString::from(message.as_str()));
         }
+    }
+
+    fn open_path(mut self: Pin<&mut Self>, path: &QString) {
+        let path_string = path.to_string();
+        if path_string.is_empty() {
+            return;
+        }
+        if !settings::open_path(&path_string) {
+            let template = label(&self.locale, "status.folder_open_failed");
+            let message = i18n::format_arg1(&template, &path_string);
+            self.as_mut().notice(&QString::from(message.as_str()));
+        }
+    }
+
+    fn open_url(self: Pin<&mut Self>, url: &QString) {
+        settings::open_url(&url.to_string());
+    }
+
+    fn add_mod(mut self: Pin<&mut Self>, url: &QUrl) {
+        let path = url
+            .to_local_file()
+            .map(|value| value.to_string())
+            .unwrap_or_default();
+        if path.is_empty() {
+            return;
+        }
+        let notice = self.as_mut().rust_mut().add_mod_internal(&path);
+        if let Some(message) = notice {
+            self.as_mut().notice(&QString::from(message.as_str()));
+        }
+    }
+
+    fn check_updates(mut self: Pin<&mut Self>) {
+        {
+            let mut state = self.as_mut().rust_mut();
+            if state.update_checked {
+                return;
+            }
+            state.update_checked = true;
+        }
+        let current = self.version.to_string();
+        let qt_thread = self.qt_thread();
+        thread::spawn(move || {
+            let body = ffi::finality_http_get(&QString::from(updater::CONFIG_URL), 8000)
+                .to_string();
+            let Some(remote) = updater::manager_version(&body) else {
+                return;
+            };
+            if !updater::is_newer(&remote, &current) {
+                return;
+            }
+            let _ = qt_thread.queue(move |mut app| {
+                app.as_mut().update_available(
+                    &QString::from(remote.as_str()),
+                    &QString::from(updater::WEBSITE_URL),
+                );
+            });
+        });
     }
 
     fn export_mods(mut self: Pin<&mut Self>, scripts: bool) {

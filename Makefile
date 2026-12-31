@@ -175,6 +175,11 @@ $(WIN_PROGRAM): $(WIN_CARGO_BIN) $(WIN_DEPS_STAMP) scripts/deploy-windows-runtim
 				cp "$$qt_plugins/$$plugin" "$(WIN_DEPLOY)/$$plugin"; \
 			fi; \
 		done; \
+		for plugindir in tls; do \
+			if [ -d "$$qt_plugins/$$plugindir" ]; then \
+				cp -a "$$qt_plugins/$$plugindir" "$(WIN_DEPLOY)/"; \
+			fi; \
+		done; \
 		if [ -d "$$qt_qml" ]; then cp -a "$$qt_qml" "$(WIN_DEPLOY)/qml"; fi; \
 		rm -rf "$(WIN_DEPLOY)/qml/QtQuick3D"; \
 		cp "$(WIN_DEPS)/runtime/"*.dll "$(WIN_DEPLOY)/"; \

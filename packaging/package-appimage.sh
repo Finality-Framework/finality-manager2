@@ -54,7 +54,7 @@ Plugins=plugins
 QmlImports=qml
 Translations=translations
 INI
-for group in iconengines imageformats platforminputcontexts xcbglintegrations wayland-decoration-client \
+for group in iconengines imageformats platforminputcontexts tls xcbglintegrations wayland-decoration-client \
              wayland-graphics-integration-client wayland-shell-integration styles platformthemes; do
     if [[ -d $plugin_dir/$group ]]; then cp -aL "$plugin_dir/$group" "$plugin_target/"; fi
 done

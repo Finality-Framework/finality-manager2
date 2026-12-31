@@ -11,9 +11,14 @@
 #include <QImageReader>
 #include <QLibraryInfo>
 #include <QLocale>
+#include <QEventLoop>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QSettings>
 #include <QStyleHints>
 #include <QTranslator>
+#include <QTimer>
 #include <QUrl>
 
 static QSettings appearanceSettings()
@@ -138,4 +143,41 @@ QString finalitySteamRegistryPaths()
         roots << QDir(programFilesX86).filePath("Steam");
 #endif
     return roots.join('\n');
+}
+
+QString finalityHttpGet(const QString &url, int timeoutMs)
+{
+    QNetworkAccessManager manager;
+    QNetworkRequest request{QUrl(url)};
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      QStringLiteral("Finality-Manager-Qt"));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    QNetworkReply *reply = manager.get(request);
+    if (!reply)
+        return {};
+
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timer.start(timeoutMs > 0 ? timeoutMs : 8000);
+    if (!reply->isFinished())
+        loop.exec();
+    timer.stop();
+
+    QString body;
+    if (reply->isFinished() && reply->error() == QNetworkReply::NoError) {
+        const QVariant status =
+            reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+        if (!status.isValid() || status.toInt() == 200)
+            body = QString::fromUtf8(reply->readAll());
+    }
+    return body;
+}
+
+bool finalityOpenUrl(const QString &url)
+{
+    return QDesktopServices::openUrl(QUrl(url));
 }

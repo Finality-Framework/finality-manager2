@@ -18,3 +18,6 @@ QString finalityLocalFileUrl(const QString &path);
 bool finalitySystemDark();
 void finalityApplyColorScheme(int theme);
 QString finalitySteamRegistryPaths();
+
+QString finalityHttpGet(const QString &url, int timeoutMs);
+bool finalityOpenUrl(const QString &url);

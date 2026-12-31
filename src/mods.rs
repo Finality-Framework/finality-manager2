@@ -14,6 +14,8 @@ pub struct Mod {
     pub description: String,
     pub source: String,
     pub kind: String,
+    pub version: String,
+    pub author: String,
     pub enabled: bool,
 }
 
@@ -122,10 +124,24 @@ pub fn mod_disabled(instance_path: &str, appid: &str, mod_path: &str) -> bool {
         .any(|entry| entry_matches(entry, instance_path, appid, kind, mod_path))
 }
 
+fn mod_field_any(text: &str, fields: &[&str]) -> String {
+    for field in fields {
+        if let Some(value) = mod_field(text, field) {
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_string();
+            }
+        }
+    }
+    String::new()
+}
+
 fn mod_new(instance_path: &str, appid: &str, path: &str, source: &str) -> Mod {
     let kind = mod_kind_for_path(instance_path, path).to_string();
     let mut name = basename(path);
     let mut description = String::new();
+    let mut version = String::new();
+    let mut author = String::new();
     let enabled = !mod_disabled(instance_path, appid, path);
     let path_buf = Path::new(path);
     if path_buf.is_dir() {
@@ -136,6 +152,8 @@ fn mod_new(instance_path: &str, appid: &str, path: &str, source: &str) -> Mod {
                 }
             }
             description = mod_field(&meta, "Description").unwrap_or_default();
+            version = mod_field_any(&meta, &["Version", "version"]);
+            author = mod_field_any(&meta, &["Author", "author"]);
         }
     }
     Mod {
@@ -144,6 +162,8 @@ fn mod_new(instance_path: &str, appid: &str, path: &str, source: &str) -> Mod {
         description,
         source: source.to_string(),
         kind,
+        version,
+        author,
         enabled,
     }
 }
@@ -276,6 +296,8 @@ pub fn mod_set_enabled(instance_path: &str, appid: &str, mod_path: &str, enabled
         description: String::new(),
         source: String::new(),
         kind,
+        version: String::new(),
+        author: String::new(),
         enabled,
     };
     let mods = vec![mod_info];

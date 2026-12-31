@@ -213,6 +213,8 @@ fn main() {
         "qml/InstancePage.qml",
         "qml/SettingsPage.qml",
         "qml/ModEditor.qml",
+        "qml/IconButton.qml",
+        "qml/ModSwitch.qml",
         "qml/LiveLog.qml",
     ];
     let mut builder = CxxQtBuilder::new_qml_module(
@@ -228,6 +230,7 @@ fn main() {
     .qt_module("Qml")
     .qt_module("Quick")
     .qt_module("QuickControls2")
+    .qt_module("Network")
     .files(["src/controller.rs"])
     .cpp_file("src/qt_helpers.cpp")
     .qrc(qrc_path);

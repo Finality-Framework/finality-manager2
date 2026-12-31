@@ -115,6 +115,10 @@ pub fn open_path(path: &str) -> bool {
     ffi::finality_open_path(&q(path))
 }
 
+pub fn open_url(url: &str) -> bool {
+    ffi::finality_open_url(&q(url))
+}
+
 pub fn image_readable(path: &str) -> bool {
     ffi::finality_image_readable(&q(path))
 }

@@ -22,6 +22,7 @@ pub mod mods;
 pub mod platform;
 pub mod playlists;
 pub mod settings;
+pub mod updater;
 
 include!(concat!(env!("OUT_DIR"), "/loader_data.rs"));
 

@@ -120,7 +120,11 @@ Item {
                 ColumnLayout {
                     RowLayout {
                         ActionButton { text: page.shell.trKey("playlists.new"); onClicked: nameDialog.begin(false) }
-                        ActionButton { text: page.shell.trKey("playlists.edit"); onClicked: editor.begin() }
+                        ActionButton {
+                            text: page.shell.trKey("playlists.edit")
+                            enabled: page.backend.active_playlist >= 0 && page.shell.playlistRows.length > 0
+                            onClicked: page.shell.openPlaylistEditor()
+                        }
                         ActionButton { text: page.shell.trKey("playlists.rename"); onClicked: nameDialog.begin(true) }
                         ActionButton {
                             text: page.shell.trKey("playlists.remove")
@@ -227,7 +231,6 @@ Item {
         anchors.right: parent.right
         anchors.margins: 12
     }
-    ModEditor { id: editor; shell: page.shell }
     Dialog {
         id: nameDialog
         property bool rename
