@@ -376,8 +376,7 @@ ApplicationWindow {
                         quiet: true
                         alignLeft: true
                         Layout.fillWidth: true
-                        onClicked: window.notify(window.trKey("about.manager_version").replace("%1", window.backend.version)
-                                                 + "\n" + window.trKey("about.description"), window.trKey("about.title"))
+                        onClicked: aboutDialog.open()
                     }
                 }
                 ColumnLayout {
@@ -519,6 +518,31 @@ ApplicationWindow {
         footer: DialogButtonBox {
             Button { text: window.trKey("button.add"); DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
             Button { text: window.trKey("button.cancel"); DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
+        }
+    }
+    Dialog {
+        id: aboutDialog
+        anchors.centerIn: parent
+        modal: true
+        title: window.trKey("about.title")
+        width: Math.min(460, window.width - 32)
+        contentItem: Label {
+            width: aboutDialog.width - aboutDialog.leftPadding - aboutDialog.rightPadding
+            text: window.trKey("about.manager_version").replace("%1", window.backend.version)
+                  + "\n" + window.trKey("about.description")
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAnywhere
+        }
+        footer: DialogButtonBox {
+            Button {
+                text: window.trKey("about.sponsor")
+                DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+                onClicked: window.backend.open_url("https://rf-library.aoh.moe/zh-cn/zan-zhu-ming-dan")
+            }
+            Button {
+                text: window.trKey("button.ok")
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
         }
     }
     Dialog {
