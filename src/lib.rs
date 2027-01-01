@@ -25,6 +25,7 @@ pub mod settings;
 pub mod updater;
 
 include!(concat!(env!("OUT_DIR"), "/loader_data.rs"));
+include!(concat!(env!("OUT_DIR"), "/api_data.rs"));
 
 extern "C" {
     fn cxx_qt_init_crate_finality_manager_qt() -> bool;

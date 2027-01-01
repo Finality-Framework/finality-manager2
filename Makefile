@@ -31,7 +31,7 @@ RUST_SOURCES := Cargo.toml Cargo.lock build.rs $(wildcard src/*.rs) $(wildcard s
 	$(wildcard res/icons/*.png) res/logo.png res/default-background.jpg \
 	res/aoh2de.png res/aoh3.png res/noise.png res/en.properties \
 	res/zh-CN.properties res/zh-TW.properties $(LOADER_JAR) \
-	$(wildcard ../VERSION) packaging/$(APP_ID).png
+	res/finality-api-*.jar $(wildcard ../VERSION) packaging/$(APP_ID).png
 
 # Flatpak (flatpak-builder manifest in packaging/)
 FLATPAK_BUILDER ?= flatpak-builder

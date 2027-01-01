@@ -81,6 +81,7 @@ pub mod ffi {
         #[qproperty(i32, active_game, READ, WRITE, NOTIFY)]
         #[qproperty(QString, game_json, READ, WRITE, NOTIFY)]
         #[qproperty(QString, java_path, READ, WRITE, NOTIFY)]
+        #[qproperty(bool, builtin_api_enabled, READ, WRITE, NOTIFY)]
         #[qproperty(bool, debug_enabled, READ, WRITE, NOTIFY)]
         #[qproperty(QString, playlist_rows_json, READ, WRITE, NOTIFY)]
         #[qproperty(i32, active_playlist, READ, WRITE, NOTIFY)]
@@ -150,6 +151,9 @@ pub mod ffi {
 
         #[qinvokable]
         fn set_java_file(self: Pin<&mut Manager>, url: &QUrl);
+
+        #[qinvokable]
+        fn set_builtin_api(self: Pin<&mut Manager>, enabled: bool);
 
         #[qinvokable]
         fn browse(self: Pin<&mut Manager>, child: &QString);
@@ -271,6 +275,7 @@ pub struct ManagerRust {
     active_game: i32,
     game_json: QString,
     java_path: QString,
+    builtin_api_enabled: bool,
     debug_enabled: bool,
     playlist_rows_json: QString,
     active_playlist: i32,
@@ -322,6 +327,7 @@ impl Default for ManagerRust {
             active_game: -1,
             game_json: QString::from("{}"),
             java_path: QString::default(),
+            builtin_api_enabled: true,
             debug_enabled: false,
             playlist_rows_json: QString::from("[]"),
             active_playlist: -1,
@@ -377,6 +383,7 @@ impl ManagerRust {
         self.active_game = self.game_index;
         self.game_json = QString::from(self.game_json_value().as_str());
         self.java_path = QString::from(self.java_path_value().as_str());
+        self.builtin_api_enabled = self.builtin_api_enabled_value();
         self.debug_enabled = self.debug_enabled_value();
         self.playlist_rows_json = QString::from(self.playlist_rows_json_value().as_str());
         self.active_playlist = self.playlist_index;
@@ -773,6 +780,13 @@ impl ManagerRust {
         }
     }
 
+    fn builtin_api_enabled_value(&self) -> bool {
+        match self.current_game() {
+            Some(game) => settings::instance_builtin_api(&game.path, game.mp),
+            None => false,
+        }
+    }
+
     fn select_playlist_internal(&mut self, row: i32) {
         if row < 0 || row as usize >= self.playlists.len() {
             return;
@@ -905,6 +919,12 @@ impl ManagerRust {
         }
     }
 
+    fn set_builtin_api_internal(&mut self, enabled: bool) {
+        if let Some(game) = self.current_game().cloned() {
+            settings::set_instance_builtin_api(&game.path, game.mp, enabled);
+        }
+    }
+
     fn browse_internal(&self, child: &str) -> Option<String> {
         let game = self.current_game()?;
         let root = Path::new(&game.path);
@@ -927,6 +947,14 @@ impl ManagerRust {
         let language = self.locale.clone();
         let root = Path::new(&game.path);
         let output = root.join(".finality");
+        let builtin_api = if settings::instance_builtin_api(&game.path, game.mp) {
+            match platform::install_builtin_api(&game.path, &game.appid) {
+                Ok(path) => path,
+                Err(error) => return Some(error),
+            }
+        } else {
+            None
+        };
 
         if scripts {
             let loader = match platform::install_loader(root.to_string_lossy().as_ref()) {
@@ -941,6 +969,7 @@ impl ManagerRust {
                     &language,
                     &current,
                     &output.join("modlist.json"),
+                    builtin_api.as_deref(),
                 )?;
                 platform::export_launchers(
                     &output,
@@ -967,6 +996,7 @@ impl ManagerRust {
                 &game.appid,
                 &language,
                 &current,
+                builtin_api.as_deref(),
             ) {
                 Ok(path) => Some(i18n::format_percent_s(
                     &label(&language, "status.mod_list_generated"),
@@ -1117,6 +1147,7 @@ impl ffi::Manager {
             active_game,
             game_json,
             java_path,
+            builtin_api_enabled,
             debug_enabled,
             playlist_rows_json,
             active_playlist,
@@ -1129,6 +1160,7 @@ impl ffi::Manager {
                 state.game_index,
                 state.game_json_value(),
                 state.java_path_value(),
+                state.builtin_api_enabled_value(),
                 state.debug_enabled_value(),
                 state.playlist_rows_json_value(),
                 state.playlist_index,
@@ -1140,6 +1172,7 @@ impl ffi::Manager {
         self.as_mut().set_active_game(active_game);
         self.as_mut().set_game_json(QString::from(game_json.as_str()));
         self.as_mut().set_java_path(QString::from(java_path.as_str()));
+        self.as_mut().set_builtin_api_enabled(builtin_api_enabled);
         self.as_mut().set_debug_enabled(debug_enabled);
         self.as_mut()
             .set_playlist_rows_json(QString::from(playlist_rows_json.as_str()));
@@ -1374,6 +1407,15 @@ impl ffi::Manager {
         self.as_mut().change_java_path(&QString::from(path.as_str()));
     }
 
+    fn set_builtin_api(mut self: Pin<&mut Self>, enabled: bool) {
+        {
+            let mut state = self.as_mut().rust_mut();
+            state.set_builtin_api_internal(enabled);
+        }
+        let value = self.as_mut().rust().builtin_api_enabled_value();
+        self.as_mut().set_builtin_api_enabled(value);
+    }
+
     fn browse(mut self: Pin<&mut Self>, child: &QString) {
         let notice = self
             .as_mut()
@@ -1541,11 +1583,34 @@ impl ffi::Manager {
             self.as_mut().notice(&QString::from(message.as_str()));
             return;
         };
+        let builtin_api = if settings::instance_builtin_api(&game.path, game.mp) {
+            match platform::install_builtin_api(&game.path, &game.appid) {
+                Ok(path) => path,
+                Err(error) => {
+                    self.as_mut().notice(&QString::from(error.as_str()));
+                    return;
+                }
+            }
+        } else {
+            None
+        };
 
         let prepared = if android {
-            playlists::playlist_write_mod_list(&game.path, &game.appid, &locale, &playlist)
+            playlists::playlist_write_mod_list(
+                &game.path,
+                &game.appid,
+                &locale,
+                &playlist,
+                builtin_api.as_deref(),
+            )
         } else {
-            playlists::playlist_apply(&game.path, &game.appid, &locale, &playlist)
+            playlists::playlist_apply(
+                &game.path,
+                &game.appid,
+                &locale,
+                &playlist,
+                builtin_api.as_deref(),
+            )
         };
         let mod_path = match prepared {
             Ok(path) => path,

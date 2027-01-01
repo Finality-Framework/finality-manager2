@@ -317,6 +317,27 @@ pub fn install_loader(directory: &str) -> Option<String> {
     Some(filename)
 }
 
+pub fn install_builtin_api(instance_path: &str, appid: &str) -> Result<Option<String>, String> {
+    let (file_name, bytes): (&str, &[u8]) = match appid {
+        "2772750" => ("aoh3-api.jar", crate::API_AOH3_JAR),
+        "3381680" => ("aoh2de-api.jar", crate::API_AOH2DE_JAR),
+        _ => return Ok(None),
+    };
+    let mod_dir = Path::new(instance_path).join(".finality/manager/builtin-api");
+    let plugins = mod_dir.join("plugins");
+    fs::create_dir_all(&plugins).map_err(|error| error.to_string())?;
+    if let Ok(entries) = fs::read_dir(&plugins) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() && path.file_name().and_then(|name| name.to_str()) != Some(file_name) {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+    write_file(&plugins.join(file_name), bytes)?;
+    Ok(Some(mod_dir.to_string_lossy().into_owned()))
+}
+
 pub fn export_launchers(
     directory: &Path,
     loader: &str,

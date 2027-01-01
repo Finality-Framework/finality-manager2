@@ -165,6 +165,7 @@ fn build_mod_list(
     playlist: &Playlist,
     mods: &[Mod],
     mut enabled_paths: Option<&mut HashSet<String>>,
+    extra_mod_dir: Option<&str>,
 ) -> String {
     let wanted: HashSet<&str> = playlist.mods.iter().map(String::as_str).collect();
     let mut list = String::from("[\n");
@@ -184,6 +185,14 @@ fn build_mod_list(
             first = false;
         }
     }
+    if let Some(extra) = extra_mod_dir.filter(|path| !path.is_empty()) {
+        if !first {
+            list.push_str(",\n");
+        }
+        list.push('"');
+        list.push_str(&g_strescape(extra));
+        list.push('"');
+    }
     list.push_str("\n]\n");
     list
 }
@@ -201,10 +210,11 @@ pub fn playlist_apply(
     appid: &str,
     language: &str,
     playlist: &Playlist,
+    builtin_api: Option<&str>,
 ) -> Result<String, String> {
     let mods = mods::instance_mods(instance_path, appid, language);
     let mut enabled = HashSet::new();
-    let list = build_mod_list(instance_path, playlist, &mods, Some(&mut enabled));
+    let list = build_mod_list(instance_path, playlist, &mods, Some(&mut enabled), builtin_api);
     mods::mods_apply_enabled_set(instance_path, appid, &mods, &enabled);
     write_mod_list_file(instance_path, &list)
 }
@@ -214,9 +224,10 @@ pub fn playlist_write_mod_list(
     appid: &str,
     language: &str,
     playlist: &Playlist,
+    builtin_api: Option<&str>,
 ) -> Result<String, String> {
     let mods = mods::instance_mods(instance_path, appid, language);
-    let list = build_mod_list(instance_path, playlist, &mods, None);
+    let list = build_mod_list(instance_path, playlist, &mods, None, builtin_api);
     write_mod_list_file(instance_path, &list)
 }
 
@@ -226,9 +237,10 @@ pub fn playlist_write_mod_list_to(
     language: &str,
     playlist: &Playlist,
     path: &Path,
+    builtin_api: Option<&str>,
 ) -> Result<(), String> {
     let mods = mods::instance_mods(instance_path, appid, language);
-    let list = build_mod_list(instance_path, playlist, &mods, None);
+    let list = build_mod_list(instance_path, playlist, &mods, None, builtin_api);
     fs::write(path, list.as_bytes()).map_err(|error| error.to_string())
 }
 
@@ -282,7 +294,7 @@ mod tests {
         assert_eq!(loaded_active, active_id);
         assert_eq!(loaded[0].mods.len(), 2);
 
-        let mod_list = playlist_apply(&game_path, "2772750", "en", &loaded[0]).unwrap();
+        let mod_list = playlist_apply(&game_path, "2772750", "en", &loaded[0], None).unwrap();
         let list_text = fs::read_to_string(&mod_list).unwrap();
         assert!(list_text.contains("ModA"));
         assert!(list_text.contains("ModB"));

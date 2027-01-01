@@ -125,6 +125,11 @@ Item {
                         ActionButton { text: page.shell.trKey("button.browse_menu"); onClicked: javaFileDialog.open() }
                     }
                     CheckBox {
+                        text: page.shell.trKey("instance.builtin_api")
+                        checked: page.backend.builtin_api_enabled
+                        onToggled: page.backend.set_builtin_api(checked)
+                    }
+                    CheckBox {
                         text: page.shell.trKey("preferences.debug")
                         checked: page.backend.debug_enabled
                         onToggled: page.backend.set_debug(checked)

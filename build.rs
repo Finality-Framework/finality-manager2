@@ -120,6 +120,30 @@ fn generate_resources(manifest: &Path, out_dir: &Path) -> PathBuf {
     qrc_path
 }
 
+fn generate_api_tables(manifest: &Path, out_dir: &Path, version: &str) -> Result<(), String> {
+    let jars = [
+        (format!("res/finality-api-aoh3-{version}.jar"), "api-aoh3.jar", "API_AOH3_JAR"),
+        (format!("res/finality-api-aoh2de-{version}.jar"), "api-aoh2de.jar", "API_AOH2DE_JAR"),
+    ];
+    let mut generated = String::new();
+    for (source, target, symbol) in jars {
+        let source_path = manifest.join(&source);
+        println!("cargo:rerun-if-changed={}", source_path.display());
+        if !source_path.is_file() {
+            return Err(format!(
+                "API JAR missing at {}. Build the API project or provide the {} artifact.",
+                source_path.display(),
+                source
+            ));
+        }
+        std::fs::copy(&source_path, out_dir.join(target)).map_err(|error| error.to_string())?;
+        generated.push_str(&format!(
+            "pub static {symbol}: &[u8] = include_bytes!(\"{target}\");\n"
+        ));
+    }
+    std::fs::write(out_dir.join("api_data.rs"), generated).map_err(|error| error.to_string())
+}
+
 fn generate_loader_table(manifest: &Path, out_dir: &Path, version: &str) -> Result<String, String> {
     let jar_path = find_loader_jar(manifest, version);
     println!("cargo:rerun-if-changed={}", jar_path.display());
@@ -196,6 +220,10 @@ fn main() {
         }
     };
     println!("cargo:rustc-env=FINALITY_LOADER_VERSION={loader_version}");
+    if let Err(message) = generate_api_tables(&manifest, &out_dir, &version) {
+        println!("cargo:warning={message}");
+        panic!("{message}");
+    }
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os == "windows" {
