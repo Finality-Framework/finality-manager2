@@ -130,6 +130,11 @@ Item {
                         onToggled: page.backend.set_builtin_api(checked)
                     }
                     CheckBox {
+                        text: page.shell.trKey("instance.disable_steam_api")
+                        checked: page.backend.steam_disabled
+                        onToggled: page.backend.set_steam_api_disabled(checked)
+                    }
+                    CheckBox {
                         text: page.shell.trKey("preferences.debug")
                         checked: page.backend.debug_enabled
                         onToggled: page.backend.set_debug(checked)

@@ -82,6 +82,7 @@ pub mod ffi {
         #[qproperty(QString, game_json, READ, WRITE, NOTIFY)]
         #[qproperty(QString, java_path, READ, WRITE, NOTIFY)]
         #[qproperty(bool, builtin_api_enabled, READ, WRITE, NOTIFY)]
+        #[qproperty(bool, steam_disabled, READ, WRITE, NOTIFY)]
         #[qproperty(bool, debug_enabled, READ, WRITE, NOTIFY)]
         #[qproperty(QString, playlist_rows_json, READ, WRITE, NOTIFY)]
         #[qproperty(i32, active_playlist, READ, WRITE, NOTIFY)]
@@ -154,6 +155,9 @@ pub mod ffi {
 
         #[qinvokable]
         fn set_builtin_api(self: Pin<&mut Manager>, enabled: bool);
+
+        #[qinvokable]
+        fn set_steam_api_disabled(self: Pin<&mut Manager>, disabled: bool);
 
         #[qinvokable]
         fn browse(self: Pin<&mut Manager>, child: &QString);
@@ -276,6 +280,7 @@ pub struct ManagerRust {
     game_json: QString,
     java_path: QString,
     builtin_api_enabled: bool,
+    steam_disabled: bool,
     debug_enabled: bool,
     playlist_rows_json: QString,
     active_playlist: i32,
@@ -328,6 +333,7 @@ impl Default for ManagerRust {
             game_json: QString::from("{}"),
             java_path: QString::default(),
             builtin_api_enabled: true,
+            steam_disabled: false,
             debug_enabled: false,
             playlist_rows_json: QString::from("[]"),
             active_playlist: -1,
@@ -384,6 +390,7 @@ impl ManagerRust {
         self.game_json = QString::from(self.game_json_value().as_str());
         self.java_path = QString::from(self.java_path_value().as_str());
         self.builtin_api_enabled = self.builtin_api_enabled_value();
+        self.steam_disabled = self.steam_disabled_value();
         self.debug_enabled = self.debug_enabled_value();
         self.playlist_rows_json = QString::from(self.playlist_rows_json_value().as_str());
         self.active_playlist = self.playlist_index;
@@ -787,6 +794,13 @@ impl ManagerRust {
         }
     }
 
+    fn steam_disabled_value(&self) -> bool {
+        match self.current_game() {
+            Some(game) => settings::instance_steam_disabled(&game.path, game.mp),
+            None => false,
+        }
+    }
+
     fn select_playlist_internal(&mut self, row: i32) {
         if row < 0 || row as usize >= self.playlists.len() {
             return;
@@ -922,6 +936,12 @@ impl ManagerRust {
     fn set_builtin_api_internal(&mut self, enabled: bool) {
         if let Some(game) = self.current_game().cloned() {
             settings::set_instance_builtin_api(&game.path, game.mp, enabled);
+        }
+    }
+
+    fn set_steam_disabled_internal(&mut self, disabled: bool) {
+        if let Some(game) = self.current_game().cloned() {
+            settings::set_instance_steam_disabled(&game.path, game.mp, disabled);
         }
     }
 
@@ -1148,6 +1168,7 @@ impl ffi::Manager {
             game_json,
             java_path,
             builtin_api_enabled,
+            steam_disabled,
             debug_enabled,
             playlist_rows_json,
             active_playlist,
@@ -1161,6 +1182,7 @@ impl ffi::Manager {
                 state.game_json_value(),
                 state.java_path_value(),
                 state.builtin_api_enabled_value(),
+                state.steam_disabled_value(),
                 state.debug_enabled_value(),
                 state.playlist_rows_json_value(),
                 state.playlist_index,
@@ -1173,6 +1195,7 @@ impl ffi::Manager {
         self.as_mut().set_game_json(QString::from(game_json.as_str()));
         self.as_mut().set_java_path(QString::from(java_path.as_str()));
         self.as_mut().set_builtin_api_enabled(builtin_api_enabled);
+        self.as_mut().set_steam_disabled(steam_disabled);
         self.as_mut().set_debug_enabled(debug_enabled);
         self.as_mut()
             .set_playlist_rows_json(QString::from(playlist_rows_json.as_str()));
@@ -1416,6 +1439,15 @@ impl ffi::Manager {
         self.as_mut().set_builtin_api_enabled(value);
     }
 
+    fn set_steam_api_disabled(mut self: Pin<&mut Self>, disabled: bool) {
+        {
+            let mut state = self.as_mut().rust_mut();
+            state.set_steam_disabled_internal(disabled);
+        }
+        let value = self.as_mut().rust().steam_disabled_value();
+        self.as_mut().set_steam_disabled(value);
+    }
+
     fn browse(mut self: Pin<&mut Self>, child: &QString) {
         let notice = self
             .as_mut()
@@ -1566,6 +1598,9 @@ impl ffi::Manager {
         };
 
         let mut environment: Vec<(String, String)> = Vec::new();
+        if settings::instance_steam_disabled(&game.path, game.mp) {
+            environment.push(("FINALITY_DISABLE_STEAM_API".to_string(), "1".to_string()));
+        }
         if android && !sdk_path.is_empty() {
             let sdk = Path::new(&sdk_path);
             if !sdk.join("build-tools").is_dir() {

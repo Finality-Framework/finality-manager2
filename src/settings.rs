@@ -172,6 +172,14 @@ pub fn instance_builtin_api_key(path: &str, multiplayer: bool) -> String {
     )
 }
 
+pub fn instance_steam_disabled_key(path: &str, multiplayer: bool) -> String {
+    format!(
+        "instances/steamDisabled/{}-{}",
+        hex_path(path),
+        if multiplayer { "mp" } else { "sp" }
+    )
+}
+
 pub fn manual_product_key(path: &str) -> String {
     format!("instances/products/{}", hex_path(path))
 }
@@ -218,6 +226,17 @@ pub fn set_instance_builtin_api(path: &str, multiplayer: bool, enabled: bool) {
     set(
         &instance_builtin_api_key(path, multiplayer),
         if enabled { "true" } else { "false" },
+    );
+}
+
+pub fn instance_steam_disabled(path: &str, multiplayer: bool) -> bool {
+    parse_bool(&get(&instance_steam_disabled_key(path, multiplayer), "false"))
+}
+
+pub fn set_instance_steam_disabled(path: &str, multiplayer: bool, disabled: bool) {
+    set(
+        &instance_steam_disabled_key(path, multiplayer),
+        if disabled { "true" } else { "false" },
     );
 }
 
