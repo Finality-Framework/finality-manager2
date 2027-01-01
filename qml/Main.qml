@@ -174,7 +174,7 @@ ApplicationWindow {
             productChoice.currentIndex = 0
             productDialog.open()
         }
-        function onLog_opened(name) { liveLog.openLog(name) }
+        function onLog_opened(name) { liveLog.openLog(name, window.backend.auto_open_log) }
         function onLog_output(text) { liveLog.appendOutput(text) }
         function onUpdate_available(version, url) {
             updateDialog.latestVersion = version

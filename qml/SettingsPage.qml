@@ -58,6 +58,11 @@ Item {
                         checked: page.backend.animations
                         onToggled: page.backend.toggle_animations(checked)
                     }
+                    CheckBox {
+                        text: page.shell.trKey("preferences.auto_open_log")
+                        checked: page.backend.auto_open_log
+                        onToggled: page.backend.toggle_auto_open_log(checked)
+                    }
                     Label { text: page.shell.trKey("preferences.background") }
                     RowLayout {
                         ActionButton { text: page.shell.trKey("preferences.choose_image"); onClicked: imageDialog.open() }

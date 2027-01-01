@@ -59,6 +59,14 @@ pub fn animations() -> bool {
     parse_bool(&get("appearance/animations", "true"))
 }
 
+pub fn auto_open_log() -> bool {
+    parse_bool(&get("log/autoOpen", "false"))
+}
+
+pub fn set_auto_open_log(enabled: bool) {
+    set("log/autoOpen", if enabled { "true" } else { "false" });
+}
+
 pub fn set_animations(enabled: bool) {
     set("appearance/animations", if enabled { "true" } else { "false" });
 }

@@ -16,9 +16,11 @@ ApplicationWindow {
     visible: false
     onClosing: shell.backend.stop_process()
 
-    function openLog(name) {
+    function openLog(name, autoOpen) {
         instanceName = name
         output.clear()
+        if (!autoOpen)
+            return
         show()
         raise()
         requestActivate()

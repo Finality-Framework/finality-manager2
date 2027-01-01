@@ -93,6 +93,7 @@ pub mod ffi {
         #[qproperty(bool, dark, READ, WRITE, NOTIFY)]
         #[qproperty(i32, theme, READ, WRITE, NOTIFY)]
         #[qproperty(bool, animations, READ, WRITE, NOTIFY)]
+        #[qproperty(bool, auto_open_log, READ, WRITE, NOTIFY)]
         #[qproperty(QString, background, READ, WRITE, NOTIFY)]
         #[qproperty(QString, background_url, READ, WRITE, NOTIFY)]
         #[qproperty(QString, sdk_path, READ, WRITE, NOTIFY)]
@@ -111,6 +112,9 @@ pub mod ffi {
 
         #[qinvokable]
         fn toggle_animations(self: Pin<&mut Manager>, enabled: bool);
+
+        #[qinvokable]
+        fn toggle_auto_open_log(self: Pin<&mut Manager>, enabled: bool);
 
         #[qinvokable]
         fn choose_background(self: Pin<&mut Manager>, url: &QUrl);
@@ -295,6 +299,7 @@ pub struct ManagerRust {
     dark: bool,
     theme: i32,
     animations: bool,
+    auto_open_log: bool,
     background: QString,
     background_url: QString,
     sdk_path: QString,
@@ -321,6 +326,7 @@ impl Default for ManagerRust {
         let theme = settings::theme_index();
         settings::apply_color_scheme(theme);
         let animations = settings::animations();
+        let auto_open_log = settings::auto_open_log();
         let background = settings::background_path();
         let background_url = settings::background_url(&background);
         let sdk_path = settings::sdk_path();
@@ -349,6 +355,7 @@ impl Default for ManagerRust {
             dark: false,
             theme,
             animations,
+            auto_open_log,
             background: QString::from(background.as_str()),
             background_url: QString::from(background_url.as_str()),
             sdk_path: QString::from(sdk_path.as_str()),
@@ -1316,6 +1323,12 @@ impl ffi::Manager {
         self.as_mut().set_animations(enabled);
     }
 
+    fn toggle_auto_open_log(mut self: Pin<&mut Self>, enabled: bool) {
+        settings::set_auto_open_log(enabled);
+        self.as_mut().rust_mut().auto_open_log = enabled;
+        self.as_mut().set_auto_open_log(enabled);
+    }
+
     fn choose_background(mut self: Pin<&mut Self>, url: &QUrl) {
         let path = url.to_local_file().map(|value| value.to_string()).unwrap_or_default();
         if !settings::image_readable(&path) {
@@ -1350,6 +1363,7 @@ impl ffi::Manager {
         settings::remove("appearance/theme");
         settings::remove("appearance/animations");
         settings::remove("appearance/background");
+        settings::remove("log/autoOpen");
         settings::remove("android/sdkPath");
         settings::sync();
 
@@ -1362,10 +1376,11 @@ impl ffi::Manager {
             self.as_mut().rust_mut().save_config();
         }
 
-        let (theme, animations, background_url, dark) = {
+        let (theme, animations, auto_open_log, background_url, dark) = {
             let mut state = self.as_mut().rust_mut();
             state.theme = 0;
             state.animations = true;
+            state.auto_open_log = false;
             state.sdk_path = QString::default();
             state.background = QString::default();
             state.background_url = QString::from(settings::background_url("").as_str());
@@ -1373,6 +1388,7 @@ impl ffi::Manager {
             (
                 state.theme,
                 state.animations,
+                state.auto_open_log,
                 state.background_url.to_string(),
                 state.dark,
             )
@@ -1380,6 +1396,7 @@ impl ffi::Manager {
         settings::apply_color_scheme(0);
         self.as_mut().set_theme(theme);
         self.as_mut().set_animations(animations);
+        self.as_mut().set_auto_open_log(auto_open_log);
         self.as_mut().set_dark(dark);
         self.as_mut().set_background(QString::default());
         self.as_mut()
