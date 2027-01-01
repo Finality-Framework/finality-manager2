@@ -180,9 +180,9 @@ pub fn instance_steam_disabled_key(path: &str, multiplayer: bool) -> String {
     )
 }
 
-pub fn instance_environment_key(path: &str, multiplayer: bool) -> String {
+pub fn instance_java_args_key(path: &str, multiplayer: bool) -> String {
     format!(
-        "instances/environment/{}-{}",
+        "instances/javaArgs/{}-{}",
         hex_path(path),
         if multiplayer { "mp" } else { "sp" }
     )
@@ -248,16 +248,16 @@ pub fn set_instance_steam_disabled(path: &str, multiplayer: bool, disabled: bool
     );
 }
 
-pub fn instance_environment(path: &str, multiplayer: bool) -> String {
-    get(&instance_environment_key(path, multiplayer), "")
+pub fn instance_java_args(path: &str, multiplayer: bool) -> String {
+    get(&instance_java_args_key(path, multiplayer), "")
 }
 
-pub fn set_instance_environment(path: &str, multiplayer: bool, environment: &str) {
-    let key = instance_environment_key(path, multiplayer);
-    if environment.trim().is_empty() {
+pub fn set_instance_java_args(path: &str, multiplayer: bool, arguments: &str) {
+    let key = instance_java_args_key(path, multiplayer);
+    if arguments.trim().is_empty() {
         remove(&key);
     } else {
-        set(&key, environment);
+        set(&key, arguments);
     }
 }
 

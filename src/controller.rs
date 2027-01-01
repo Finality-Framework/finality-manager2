@@ -83,7 +83,7 @@ pub mod ffi {
         #[qproperty(QString, java_path, READ, WRITE, NOTIFY)]
         #[qproperty(bool, builtin_api_enabled, READ, WRITE, NOTIFY)]
         #[qproperty(bool, steam_disabled, READ, WRITE, NOTIFY)]
-        #[qproperty(QString, environment_variables, READ, WRITE, NOTIFY)]
+        #[qproperty(QString, java_arguments, READ, WRITE, NOTIFY)]
         #[qproperty(bool, debug_enabled, READ, WRITE, NOTIFY)]
         #[qproperty(QString, playlist_rows_json, READ, WRITE, NOTIFY)]
         #[qproperty(i32, active_playlist, READ, WRITE, NOTIFY)]
@@ -161,7 +161,7 @@ pub mod ffi {
         fn set_steam_api_disabled(self: Pin<&mut Manager>, disabled: bool);
 
         #[qinvokable]
-        fn change_environment_variables(self: Pin<&mut Manager>, text: &QString);
+        fn change_java_arguments(self: Pin<&mut Manager>, text: &QString);
 
         #[qinvokable]
         fn browse(self: Pin<&mut Manager>, child: &QString);
@@ -285,7 +285,7 @@ pub struct ManagerRust {
     java_path: QString,
     builtin_api_enabled: bool,
     steam_disabled: bool,
-    environment_variables: QString,
+    java_arguments: QString,
     debug_enabled: bool,
     playlist_rows_json: QString,
     active_playlist: i32,
@@ -339,7 +339,7 @@ impl Default for ManagerRust {
             java_path: QString::default(),
             builtin_api_enabled: true,
             steam_disabled: false,
-            environment_variables: QString::default(),
+            java_arguments: QString::default(),
             debug_enabled: false,
             playlist_rows_json: QString::from("[]"),
             active_playlist: -1,
@@ -397,7 +397,7 @@ impl ManagerRust {
         self.java_path = QString::from(self.java_path_value().as_str());
         self.builtin_api_enabled = self.builtin_api_enabled_value();
         self.steam_disabled = self.steam_disabled_value();
-        self.environment_variables = QString::from(self.environment_variables_value().as_str());
+        self.java_arguments = QString::from(self.java_arguments_value().as_str());
         self.debug_enabled = self.debug_enabled_value();
         self.playlist_rows_json = QString::from(self.playlist_rows_json_value().as_str());
         self.active_playlist = self.playlist_index;
@@ -808,9 +808,9 @@ impl ManagerRust {
         }
     }
 
-    fn environment_variables_value(&self) -> String {
+    fn java_arguments_value(&self) -> String {
         match self.current_game() {
-            Some(game) => settings::instance_environment(&game.path, game.mp),
+            Some(game) => settings::instance_java_args(&game.path, game.mp),
             None => String::new(),
         }
     }
@@ -959,9 +959,9 @@ impl ManagerRust {
         }
     }
 
-    fn set_environment_variables_internal(&mut self, text: &str) {
+    fn set_java_arguments_internal(&mut self, text: &str) {
         if let Some(game) = self.current_game().cloned() {
-            settings::set_instance_environment(&game.path, game.mp, text);
+            settings::set_instance_java_args(&game.path, game.mp, text);
         }
     }
 
@@ -1090,23 +1090,41 @@ fn copy_dir_recursive(source: &Path, target: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-fn parse_environment_variables(text: &str) -> Vec<(String, String)> {
-    let mut values = Vec::new();
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
+fn parse_java_arguments(text: &str) -> Vec<String> {
+    let mut arguments = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let mut in_argument = false;
+    for character in text.chars() {
+        match quote {
+            Some(active) => {
+                if character == active {
+                    quote = None;
+                } else {
+                    current.push(character);
+                }
+                in_argument = true;
+            }
+            None => {
+                if character == '"' || character == '\'' {
+                    quote = Some(character);
+                    in_argument = true;
+                } else if character.is_whitespace() {
+                    if in_argument {
+                        arguments.push(std::mem::take(&mut current));
+                        in_argument = false;
+                    }
+                } else {
+                    current.push(character);
+                    in_argument = true;
+                }
+            }
         }
-        let Some((key, value)) = trimmed.split_once('=') else {
-            continue;
-        };
-        let key = key.trim();
-        if key.is_empty() {
-            continue;
-        }
-        values.push((key.to_string(), value.trim().to_string()));
     }
-    values
+    if in_argument {
+        arguments.push(current);
+    }
+    arguments
 }
 
 fn decode_stream(pending: &mut Vec<u8>, chunk: &[u8], eof: bool) -> String {
@@ -1208,7 +1226,7 @@ impl ffi::Manager {
             java_path,
             builtin_api_enabled,
             steam_disabled,
-            environment_variables,
+            java_arguments,
             debug_enabled,
             playlist_rows_json,
             active_playlist,
@@ -1223,7 +1241,7 @@ impl ffi::Manager {
                 state.java_path_value(),
                 state.builtin_api_enabled_value(),
                 state.steam_disabled_value(),
-                state.environment_variables_value(),
+                state.java_arguments_value(),
                 state.debug_enabled_value(),
                 state.playlist_rows_json_value(),
                 state.playlist_index,
@@ -1238,7 +1256,7 @@ impl ffi::Manager {
         self.as_mut().set_builtin_api_enabled(builtin_api_enabled);
         self.as_mut().set_steam_disabled(steam_disabled);
         self.as_mut()
-            .set_environment_variables(QString::from(environment_variables.as_str()));
+            .set_java_arguments(QString::from(java_arguments.as_str()));
         self.as_mut().set_debug_enabled(debug_enabled);
         self.as_mut()
             .set_playlist_rows_json(QString::from(playlist_rows_json.as_str()));
@@ -1491,15 +1509,15 @@ impl ffi::Manager {
         self.as_mut().set_steam_disabled(value);
     }
 
-    fn change_environment_variables(mut self: Pin<&mut Self>, text: &QString) {
+    fn change_java_arguments(mut self: Pin<&mut Self>, text: &QString) {
         let value = text.to_string();
         {
             let mut state = self.as_mut().rust_mut();
-            state.set_environment_variables_internal(&value);
+            state.set_java_arguments_internal(&value);
         }
-        let saved = self.as_mut().rust().environment_variables_value();
+        let saved = self.as_mut().rust().java_arguments_value();
         self.as_mut()
-            .set_environment_variables(QString::from(saved.as_str()));
+            .set_java_arguments(QString::from(saved.as_str()));
     }
 
     fn browse(mut self: Pin<&mut Self>, child: &QString) {
@@ -1663,13 +1681,6 @@ impl ffi::Manager {
             environment.push(("ANDROID_HOME".to_string(), absolute.clone()));
             environment.push(("ANDROID_SDK_ROOT".to_string(), absolute));
         }
-        for (key, value) in parse_environment_variables(&settings::instance_environment(&game.path, game.mp)) {
-            environment.push((key, value));
-        }
-        if settings::instance_steam_disabled(&game.path, game.mp) {
-            environment.push(("FINALITY_DISABLE_STEAM_API".to_string(), "1".to_string()));
-        }
-
         let Some(loader) = platform::install_loader(&game.path) else {
             let message = label(&locale, "status.loader_missing");
             self.as_mut().notice(&QString::from(message.as_str()));
@@ -1729,6 +1740,14 @@ impl ffi::Manager {
             "-Dfile.encoding=UTF-8".to_string(),
             "-Dsun.stdout.encoding=UTF-8".to_string(),
             "-Dsun.stderr.encoding=UTF-8".to_string(),
+        ];
+        arguments.extend(parse_java_arguments(&settings::instance_java_args(
+            &game.path, game.mp,
+        )));
+        if settings::instance_steam_disabled(&game.path, game.mp) {
+            arguments.push("-Dfinality.disableSteamAPI=true".to_string());
+        }
+        arguments.extend([
             "-jar".to_string(),
             loader,
             "--core".to_string(),
@@ -1739,7 +1758,7 @@ impl ffi::Manager {
             },
             "--mods".to_string(),
             mod_path,
-        ];
+        ]);
         let mut android_output = String::new();
         if android {
             arguments.push("--build-for-android".to_string());
@@ -1885,4 +1904,21 @@ impl ffi::Manager {
 
 pub fn configure_application() {
     ffi::finality_configure_application();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_java_arguments;
+
+    #[test]
+    fn parses_java_arguments_with_whitespace_and_quotes() {
+        assert_eq!(
+            parse_java_arguments("-Dfoo=bar -Xmx2G\n-Dpath=\"C:\\Program Files\\Java\""),
+            vec![
+                "-Dfoo=bar".to_string(),
+                "-Xmx2G".to_string(),
+                "-Dpath=C:\\Program Files\\Java".to_string()
+            ]
+        );
+    }
 }
