@@ -134,6 +134,24 @@ Item {
                         checked: page.backend.steam_disabled
                         onToggled: page.backend.set_steam_api_disabled(checked)
                     }
+                    Label { text: page.shell.trKey("instance.environment") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        TextArea {
+                            id: environmentField
+                            Layout.fillWidth: true
+                            implicitHeight: 76
+                            text: page.backend.environment_variables || ""
+                            placeholderText: page.shell.trKey("instance.environment_hint")
+                            selectByMouse: true
+                            wrapMode: TextEdit.WrapAnywhere
+                        }
+                        ActionButton {
+                            text: page.shell.trKey("button.save")
+                            onClicked: page.backend.change_environment_variables(environmentField.text)
+                        }
+                    }
                     CheckBox {
                         text: page.shell.trKey("preferences.debug")
                         checked: page.backend.debug_enabled

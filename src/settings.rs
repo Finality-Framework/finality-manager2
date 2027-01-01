@@ -180,6 +180,14 @@ pub fn instance_steam_disabled_key(path: &str, multiplayer: bool) -> String {
     )
 }
 
+pub fn instance_environment_key(path: &str, multiplayer: bool) -> String {
+    format!(
+        "instances/environment/{}-{}",
+        hex_path(path),
+        if multiplayer { "mp" } else { "sp" }
+    )
+}
+
 pub fn manual_product_key(path: &str) -> String {
     format!("instances/products/{}", hex_path(path))
 }
@@ -238,6 +246,19 @@ pub fn set_instance_steam_disabled(path: &str, multiplayer: bool, disabled: bool
         &instance_steam_disabled_key(path, multiplayer),
         if disabled { "true" } else { "false" },
     );
+}
+
+pub fn instance_environment(path: &str, multiplayer: bool) -> String {
+    get(&instance_environment_key(path, multiplayer), "")
+}
+
+pub fn set_instance_environment(path: &str, multiplayer: bool, environment: &str) {
+    let key = instance_environment_key(path, multiplayer);
+    if environment.trim().is_empty() {
+        remove(&key);
+    } else {
+        set(&key, environment);
+    }
 }
 
 pub fn manual_product(path: &str) -> String {
