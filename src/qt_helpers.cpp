@@ -85,8 +85,21 @@ void finalityConfigureApplication()
         Q_UNUSED(app);
         QGuiApplication::setWindowIcon(QIcon(":/logo.png"));
     }
-    if (QFontDatabase::families().contains("Segoe UI"))
-        QGuiApplication::setFont(QFont("Segoe UI", 10));
+#ifdef Q_OS_WIN
+    const QStringList available = QFontDatabase::families();
+    QStringList families;
+    for (const QString &family : {"Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+                                  "Noto Sans CJK SC", "Noto Sans SC"}) {
+        if (available.contains(family))
+            families.append(family);
+    }
+    if (!families.isEmpty()) {
+        QFont font = QGuiApplication::font();
+        font.setFamilies(families);
+        font.setPointSize(10);
+        QGuiApplication::setFont(font);
+    }
+#endif
 }
 
 QString finalityFixedFontFamily()
