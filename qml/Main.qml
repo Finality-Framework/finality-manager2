@@ -201,15 +201,25 @@ ApplicationWindow {
                 Layout.leftMargin: 4
                 Image {
                     anchors.centerIn: parent
+                    visible: !window.canGoBack
                     source: "qrc:/logo.png"
                     fillMode: Image.PreserveAspectFit
                     width: 22
                     height: 22
-                    opacity: window.canGoBack ? 1.0 : 0.85
+                    opacity: 0.85
+                }
+                Label {
+                    anchors.centerIn: parent
+                    visible: window.canGoBack
+                    text: "←"
+                    textFormat: Text.PlainText
+                    color: window.foregroundColor
+                    font.pixelSize: 20
                 }
                 MouseArea {
-                    id: logoButton
+                    id: backButton
                     anchors.fill: parent
+                    enabled: window.canGoBack
                     hoverEnabled: true
                     cursorShape: window.canGoBack ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: window.goHome()
