@@ -29,11 +29,46 @@ pub fn home_dir() -> PathBuf {
 pub fn native_path(path: &str) -> String {
     #[cfg(target_os = "windows")]
     {
-        path.replace('/', "\\")
+        strip_verbatim_prefix(&path.replace('/', "\\"))
     }
     #[cfg(not(target_os = "windows"))]
     {
         path.to_string()
+    }
+}
+
+/// Removes the Windows verbatim prefix (`\\?\`) returned by `canonicalize`.
+/// Java's `Path` parser rejects `?` in paths, so the prefix must not be
+/// persisted or passed to the loader.
+pub fn strip_verbatim_prefix(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix(r"\\?\") {
+        if rest.len() >= 4 && rest.as_bytes()[..4].eq_ignore_ascii_case(b"UNC\\") {
+            return format!(r"\\{}", &rest[4..]);
+        }
+        let bytes = rest.as_bytes();
+        if bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && (bytes[2] == b'\\' || bytes[2] == b'/')
+        {
+            return rest.to_string();
+        }
+    }
+    path.to_string()
+}
+
+/// Resolves a path to a canonical absolute path without a Windows verbatim
+/// prefix, so the result is safe to pass to Java and store in config files.
+pub fn canonicalize(path: &Path) -> std::io::Result<PathBuf> {
+    let canonical = fs::canonicalize(path)?;
+    #[cfg(target_os = "windows")]
+    {
+        let text = canonical.to_string_lossy();
+        return Ok(PathBuf::from(strip_verbatim_prefix(&text)));
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(canonical)
     }
 }
 
@@ -365,6 +400,22 @@ mod tests {
                 "C:\\Program Files (x86)\\Steam".to_string(),
                 "/home/user/Games/SteamLibrary".to_string()
             ]
+        );
+    }
+
+    #[test]
+    fn strips_windows_verbatim_prefix() {
+        assert_eq!(
+            strip_verbatim_prefix(r"\\?\D:\SteamLibrary\steamapps\common\Age of History 3"),
+            r"D:\SteamLibrary\steamapps\common\Age of History 3"
+        );
+        assert_eq!(
+            strip_verbatim_prefix(r"\\?\UNC\server\share\game"),
+            r"\\server\share\game"
+        );
+        assert_eq!(
+            strip_verbatim_prefix(r"D:\SteamLibrary\game"),
+            r"D:\SteamLibrary\game"
         );
     }
 

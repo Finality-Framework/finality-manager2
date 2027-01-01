@@ -428,7 +428,7 @@ impl ManagerRust {
     }
 
     fn add_game(&mut self, directory: &str) {
-        let Ok(canonical) = fs::canonicalize(directory) else {
+        let Ok(canonical) = platform::canonicalize(Path::new(directory)) else {
             return;
         };
         let path = canonical.to_string_lossy().into_owned();
@@ -482,7 +482,7 @@ impl ManagerRust {
     }
 
     fn restored_instance(&self) -> i32 {
-        let path = settings::active_path();
+        let path = platform::strip_verbatim_prefix(&settings::active_path());
         let multiplayer = settings::active_multiplayer();
         for (index, game) in self.instances.iter().enumerate() {
             if game.path == path && game.mp == multiplayer {
@@ -518,7 +518,7 @@ impl ManagerRust {
     }
 
     fn add_directory_internal(&mut self, path: &str) -> Result<Option<String>, String> {
-        let canonical = fs::canonicalize(path).map_err(|error| error.to_string())?;
+        let canonical = platform::canonicalize(Path::new(path)).map_err(|error| error.to_string())?;
         let path = canonical.to_string_lossy().into_owned();
         if path.is_empty() {
             return Ok(None);
@@ -846,9 +846,10 @@ impl ManagerRust {
                 &name,
             ));
         }
-        if let (Ok(canonical_source), Ok(canonical_mods)) =
-            (fs::canonicalize(source_path), fs::canonicalize(&mods_dir))
-        {
+        if let (Ok(canonical_source), Ok(canonical_mods)) = (
+            platform::canonicalize(source_path),
+            platform::canonicalize(&mods_dir),
+        ) {
             if canonical_source.starts_with(&canonical_mods) {
                 return Some(i18n::format_percent_s(
                     &label(&self.locale, "mods.add_exists"),
