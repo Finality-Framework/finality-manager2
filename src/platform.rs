@@ -246,11 +246,27 @@ fn is_executable_file(path: &Path) -> bool {
     }
 }
 
-pub fn java_program(directory: &str, multiplayer: bool) -> String {
+pub fn java_program(directory: &str, multiplayer: bool, configured: &str) -> String {
     #[cfg(target_os = "windows")]
     let executable = "java.exe";
     #[cfg(not(target_os = "windows"))]
     let executable = "java";
+
+    let configured = configured.trim();
+    if !configured.is_empty() {
+        let configured_path = Path::new(configured);
+        if configured_path.is_dir() {
+            for candidate in [
+                configured_path.join(executable),
+                configured_path.join("bin").join(executable),
+            ] {
+                if is_executable_file(&candidate) {
+                    return absolute_native_path(&candidate.to_string_lossy());
+                }
+            }
+        }
+        return absolute_native_path(configured);
+    }
 
     let runtimes: [&str; 2] = if multiplayer {
         ["jdk", "jre"]

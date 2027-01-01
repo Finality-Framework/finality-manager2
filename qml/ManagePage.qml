@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs as NativeDialogs
 import QtQuick.Layouts
 
 Item {
@@ -109,6 +110,19 @@ Item {
                         text: page.shell.game.path || ""
                         readOnly: true
                         selectByMouse: true
+                    }
+                    Label { text: page.shell.trKey("instance.java") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        TextField {
+                            id: javaPathField
+                            Layout.fillWidth: true
+                            text: page.backend.java_path || ""
+                            placeholderText: page.shell.trKey("instance.java_auto")
+                            selectByMouse: true
+                            onEditingFinished: page.backend.change_java_path(text)
+                        }
+                        ActionButton { text: page.shell.trKey("button.browse_menu"); onClicked: javaFileDialog.open() }
                     }
                     CheckBox {
                         text: page.shell.trKey("preferences.debug")
@@ -230,6 +244,11 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: 12
+    }
+    NativeDialogs.FileDialog {
+        id: javaFileDialog
+        title: page.shell.trKey("dialog.choose_java")
+        onAccepted: page.backend.set_java_file(selectedFile)
     }
     Dialog {
         id: nameDialog

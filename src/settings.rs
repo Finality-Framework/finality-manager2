@@ -156,6 +156,14 @@ pub fn instance_debug_key(path: &str, multiplayer: bool) -> String {
     )
 }
 
+pub fn instance_java_key(path: &str, multiplayer: bool) -> String {
+    format!(
+        "instances/java/{}-{}",
+        hex_path(path),
+        if multiplayer { "mp" } else { "sp" }
+    )
+}
+
 pub fn manual_product_key(path: &str) -> String {
     format!("instances/products/{}", hex_path(path))
 }
@@ -178,6 +186,20 @@ pub fn set_instance_debug(path: &str, multiplayer: bool, enabled: bool) {
         &instance_debug_key(path, multiplayer),
         if enabled { "true" } else { "false" },
     );
+}
+
+pub fn instance_java(path: &str, multiplayer: bool) -> String {
+    get(&instance_java_key(path, multiplayer), "")
+}
+
+pub fn set_instance_java(path: &str, multiplayer: bool, java_path: &str) {
+    let key = instance_java_key(path, multiplayer);
+    let trimmed = java_path.trim();
+    if trimmed.is_empty() {
+        remove(&key);
+    } else {
+        set(&key, trimmed);
+    }
 }
 
 pub fn manual_product(path: &str) -> String {

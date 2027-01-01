@@ -80,6 +80,7 @@ pub mod ffi {
         #[qproperty(QString, games_json, READ, WRITE, NOTIFY)]
         #[qproperty(i32, active_game, READ, WRITE, NOTIFY)]
         #[qproperty(QString, game_json, READ, WRITE, NOTIFY)]
+        #[qproperty(QString, java_path, READ, WRITE, NOTIFY)]
         #[qproperty(bool, debug_enabled, READ, WRITE, NOTIFY)]
         #[qproperty(QString, playlist_rows_json, READ, WRITE, NOTIFY)]
         #[qproperty(i32, active_playlist, READ, WRITE, NOTIFY)]
@@ -143,6 +144,12 @@ pub mod ffi {
 
         #[qinvokable]
         fn set_debug(self: Pin<&mut Manager>, enabled: bool);
+
+        #[qinvokable]
+        fn change_java_path(self: Pin<&mut Manager>, path: &QString);
+
+        #[qinvokable]
+        fn set_java_file(self: Pin<&mut Manager>, url: &QUrl);
 
         #[qinvokable]
         fn browse(self: Pin<&mut Manager>, child: &QString);
@@ -263,6 +270,7 @@ pub struct ManagerRust {
     games_json: QString,
     active_game: i32,
     game_json: QString,
+    java_path: QString,
     debug_enabled: bool,
     playlist_rows_json: QString,
     active_playlist: i32,
@@ -313,6 +321,7 @@ impl Default for ManagerRust {
             games_json: QString::default(),
             active_game: -1,
             game_json: QString::from("{}"),
+            java_path: QString::default(),
             debug_enabled: false,
             playlist_rows_json: QString::from("[]"),
             active_playlist: -1,
@@ -367,6 +376,7 @@ impl ManagerRust {
         self.games_json = QString::from(self.games_json_value().as_str());
         self.active_game = self.game_index;
         self.game_json = QString::from(self.game_json_value().as_str());
+        self.java_path = QString::from(self.java_path_value().as_str());
         self.debug_enabled = self.debug_enabled_value();
         self.playlist_rows_json = QString::from(self.playlist_rows_json_value().as_str());
         self.active_playlist = self.playlist_index;
@@ -756,6 +766,13 @@ impl ManagerRust {
         }
     }
 
+    fn java_path_value(&self) -> String {
+        match self.current_game() {
+            Some(game) => settings::instance_java(&game.path, game.mp),
+            None => String::new(),
+        }
+    }
+
     fn select_playlist_internal(&mut self, row: i32) {
         if row < 0 || row as usize >= self.playlists.len() {
             return;
@@ -1099,6 +1116,7 @@ impl ffi::Manager {
             games_json,
             active_game,
             game_json,
+            java_path,
             debug_enabled,
             playlist_rows_json,
             active_playlist,
@@ -1110,6 +1128,7 @@ impl ffi::Manager {
                 state.games_json_value(),
                 state.game_index,
                 state.game_json_value(),
+                state.java_path_value(),
                 state.debug_enabled_value(),
                 state.playlist_rows_json_value(),
                 state.playlist_index,
@@ -1120,6 +1139,7 @@ impl ffi::Manager {
         self.as_mut().set_games_json(QString::from(games_json.as_str()));
         self.as_mut().set_active_game(active_game);
         self.as_mut().set_game_json(QString::from(game_json.as_str()));
+        self.as_mut().set_java_path(QString::from(java_path.as_str()));
         self.as_mut().set_debug_enabled(debug_enabled);
         self.as_mut()
             .set_playlist_rows_json(QString::from(playlist_rows_json.as_str()));
@@ -1335,6 +1355,23 @@ impl ffi::Manager {
         }
         let debug_enabled = self.as_mut().rust().debug_enabled_value();
         self.as_mut().set_debug_enabled(debug_enabled);
+    }
+
+    fn change_java_path(mut self: Pin<&mut Self>, path: &QString) {
+        let trimmed = path.to_string().trim().to_string();
+        {
+            let state = self.as_mut().rust_mut();
+            if let Some(game) = state.current_game().cloned() {
+                settings::set_instance_java(&game.path, game.mp, &trimmed);
+            }
+        }
+        let java_path = self.as_mut().rust().java_path_value();
+        self.as_mut().set_java_path(QString::from(java_path.as_str()));
+    }
+
+    fn set_java_file(mut self: Pin<&mut Self>, url: &QUrl) {
+        let path = url.to_local_file().map(|value| value.to_string()).unwrap_or_default();
+        self.as_mut().change_java_path(&QString::from(path.as_str()));
     }
 
     fn browse(mut self: Pin<&mut Self>, child: &QString) {
@@ -1559,7 +1596,8 @@ impl ffi::Manager {
                 .into_owned();
         }
 
-        let program = platform::java_program(&game.path, game.mp);
+        let custom_java = settings::instance_java(&game.path, game.mp);
+        let program = platform::java_program(&game.path, game.mp, &custom_java);
         let spawned = Command::new(program)
             .args(&arguments)
             .current_dir(&game.path)
