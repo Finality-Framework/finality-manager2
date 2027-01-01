@@ -90,7 +90,12 @@ ApplicationWindow {
         width: Math.min(420, dialog.width - 32)
         title: dialog.shell.trKey("button.terminate_short")
         modal: true
-        Label { text: dialog.shell.trKey("dialog.terminate") }
+        contentItem: Label {
+            width: terminate.width - terminate.leftPadding - terminate.rightPadding
+            text: dialog.shell.trKey("dialog.terminate")
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAnywhere
+        }
         onAccepted: dialog.shell.backend.stop_process()
         footer: DialogButtonBox {
             Button { text: dialog.shell.trKey("button.terminate_short"); DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
@@ -104,7 +109,12 @@ ApplicationWindow {
         title: dialog.title
         modal: true
         width: Math.min(460, dialog.width - 32)
-        Label { text: notice.message; textFormat: Text.PlainText; wrapMode: Text.Wrap }
+        contentItem: Label {
+            width: notice.width - notice.leftPadding - notice.rightPadding
+            text: notice.message
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAnywhere
+        }
         footer: DialogButtonBox {
             Button { text: dialog.shell.trKey("button.ok"); DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
         }

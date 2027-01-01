@@ -500,7 +500,12 @@ ApplicationWindow {
         title: window.title
         modal: true
         width: Math.min(460, window.width - 32)
-        Label { text: notice.message; textFormat: Text.PlainText; wrapMode: Text.Wrap }
+        contentItem: Label {
+            width: notice.width - notice.leftPadding - notice.rightPadding
+            text: notice.message
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAnywhere
+        }
         footer: DialogButtonBox {
             Button { text: window.trKey("button.ok"); DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
         }
@@ -514,9 +519,10 @@ ApplicationWindow {
         title: window.trKey("update.title")
         width: Math.min(460, window.width - 32)
         contentItem: Label {
+            width: updateDialog.width - updateDialog.leftPadding - updateDialog.rightPadding
             text: window.trKey("update.message").replace("%s", updateDialog.latestVersion).replace("%s", window.backend.version)
             textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            wrapMode: Text.WrapAnywhere
         }
         onAccepted: window.backend.open_url(updateDialog.url)
         footer: DialogButtonBox {
@@ -537,7 +543,12 @@ ApplicationWindow {
         anchors.centerIn: parent
         modal: true
         width: Math.min(460, window.width - 32)
-        Label { text: confirmation.message; textFormat: Text.PlainText; wrapMode: Text.Wrap }
+        contentItem: Label {
+            width: confirmation.width - confirmation.leftPadding - confirmation.rightPadding
+            text: confirmation.message
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAnywhere
+        }
         onAccepted: callback()
         footer: DialogButtonBox {
             Button { text: window.trKey("button.ok"); DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
