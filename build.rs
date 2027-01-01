@@ -236,7 +236,6 @@ fn main() {
         "qml/Main.qml",
         "qml/Sidebar.qml",
         "qml/ActionButton.qml",
-        "qml/PageHeader.qml",
         "qml/ManagePage.qml",
         "qml/InstancePage.qml",
         "qml/SettingsPage.qml",

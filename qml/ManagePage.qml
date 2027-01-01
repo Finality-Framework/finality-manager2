@@ -8,6 +8,7 @@ Item {
     required property var shell
     readonly property var backend: shell.backend
     property int section: 0
+    property string pageTitle: page.shell.trKey("navigation.manage") + " · " + page.shell.gameName
 
     RowLayout {
         anchors.fill: parent
@@ -19,7 +20,6 @@ Item {
             dark: page.shell.isDark
             fluent: page.shell.fluentStyle
             wallpaper: page.shell.wallpaperSource
-            Item { Layout.preferredHeight: 55 }
             Repeater {
                 model: ["section.general", "section.playlists", "section.logs"]
                 ActionButton {
@@ -71,7 +71,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.topMargin: 66
+            Layout.topMargin: 20
             Layout.leftMargin: 20
             Layout.rightMargin: 20
             Layout.bottomMargin: 20
@@ -264,14 +264,6 @@ Item {
                 }
             }
         }
-    }
-    PageHeader {
-        shell: page.shell
-        title: page.shell.trKey("navigation.manage") + " · " + page.shell.gameName
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.margins: 12
     }
     NativeDialogs.FileDialog {
         id: javaFileDialog

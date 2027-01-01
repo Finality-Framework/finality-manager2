@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare the dependencies needed to cross-compile Finality Manager Qt for
+# Prepare the dependencies needed to cross-compile Finality Manager for
 # x86_64-pc-windows-gnu:
 #   * a consistent MSVCRT toolchain wrapper (UCRT-default cross compilers get
 #     the MSYS2 mingw64 headers/CRT/runtime as an MSVCRT overlay)

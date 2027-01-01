@@ -35,6 +35,9 @@ ApplicationWindow {
     readonly property bool fluentStyle: backend.fluent_style
     readonly property bool isDark: backend.theme === 2 || (backend.theme === 0 && Application.styleHints.colorScheme === Qt.Dark)
     readonly property string gameName: backend.active_game >= 0 && game.name ? game.name : trKey("instance.none")
+    readonly property bool canGoBack: screens.depth > 1 && !screens.busy
+    readonly property string currentTitle: canGoBack && screens.currentItem && screens.currentItem.pageTitle !== undefined
+                                           ? screens.currentItem.pageTitle : trKey("app.title")
     readonly property color foregroundColor: fluentStyle
                                              ? (isDark ? "#ffffff" : "#1a1a1a")
                                              : (isDark ? "#f1f4fa" : "#172130")
@@ -54,7 +57,7 @@ ApplicationWindow {
     minimumHeight: 470
     visible: true
     flags: Qt.Window | Qt.FramelessWindowHint
-    title: trKey("app.title")
+    title: currentTitle
     color: fluentStyle
            ? (isDark ? "#202020" : "#f3f3f3")
            : (isDark ? "#181b22" : "#f1f4fa")
@@ -193,24 +196,39 @@ ApplicationWindow {
             anchors.fill: parent
             spacing: 0
             Item {
+                Layout.preferredWidth: 38
+                Layout.preferredHeight: 38
+                Layout.leftMargin: 4
+                Image {
+                    anchors.centerIn: parent
+                    source: "qrc:/logo.png"
+                    fillMode: Image.PreserveAspectFit
+                    width: 22
+                    height: 22
+                    opacity: window.canGoBack ? 1.0 : 0.85
+                }
+                MouseArea {
+                    id: logoButton
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: window.canGoBack ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: window.goHome()
+                    ToolTip.visible: containsMouse && window.canGoBack
+                    ToolTip.text: window.trKey("navigation.back")
+                }
+            }
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                RowLayout {
+                Label {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    spacing: 9
-                    Image {
-                        source: "qrc:/logo.png"
-                        fillMode: Image.PreserveAspectFit
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                    }
-                    Label {
-                        text: window.title
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        font.weight: Font.DemiBold
-                    }
+                    anchors.leftMargin: 4
+                    anchors.rightMargin: 8
+                    text: window.title
+                    textFormat: Text.PlainText
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    font.weight: Font.DemiBold
                 }
                 TapHandler { onDoubleTapped: window.toggleMaximized() }
                 DragHandler {
@@ -348,7 +366,7 @@ ApplicationWindow {
                         quiet: true
                         alignLeft: true
                         Layout.fillWidth: true
-                        onClicked: window.notify(window.trKey("about.qt_version").replace("%1", window.backend.version)
+                        onClicked: window.notify(window.trKey("about.manager_version").replace("%1", window.backend.version)
                                                  + "\n" + window.trKey("about.description"), window.trKey("about.title"))
                     }
                 }

@@ -6,12 +6,12 @@ Item {
     id: page
     required property var shell
     readonly property var backend: shell.backend
+    property string pageTitle: page.shell.trKey("navigation.instances")
 
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
         spacing: 16
-        PageHeader { shell: page.shell; title: page.shell.trKey("navigation.instances"); Layout.fillWidth: true }
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true

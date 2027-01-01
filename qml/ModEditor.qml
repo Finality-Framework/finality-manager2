@@ -9,6 +9,7 @@ Item {
     required property var shell
     readonly property var backend: shell.backend
     property string playlistName: ""
+    property string pageTitle: editor.shell.trKey("playlists.edit") + " · " + editor.playlistName
     property int selectedCount: 0
     property var visibleRows: []
     ListModel { id: allMods }
@@ -120,11 +121,6 @@ Item {
         anchors.fill: parent
         anchors.margins: 12
         spacing: 12
-        PageHeader {
-            shell: editor.shell
-            title: editor.shell.trKey("playlists.edit") + " · " + editor.playlistName
-            Layout.fillWidth: true
-        }
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true

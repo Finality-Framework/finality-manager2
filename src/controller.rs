@@ -1,4 +1,4 @@
-//! Rust QML controller for Finality Manager Qt.
+//! Rust QML controller for Finality Manager.
 //!
 //! The Qt Quick frontend talks to the `Manager` QML singleton. Complex list
 //! payloads cross the boundary as JSON strings.

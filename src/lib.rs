@@ -1,4 +1,4 @@
-//! Finality Manager Qt application logic, QML bridge and Rust modules.
+//! Finality Manager application logic, QML bridge and Rust modules.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

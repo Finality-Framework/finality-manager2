@@ -23,7 +23,7 @@
 
 static QSettings appearanceSettings()
 {
-    return QSettings("Finality Framework", "Finality Manager Qt");
+    return QSettings("Finality Framework", "Finality Manager");
 }
 
 QString finalitySettingGet(const QString &key, const QString &fallback)
@@ -163,7 +163,7 @@ QString finalityHttpGet(const QString &url, int timeoutMs)
     QNetworkAccessManager manager;
     QNetworkRequest request{QUrl(url)};
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("Finality-Manager-Qt"));
+                      QStringLiteral("Finality-Manager"));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply *reply = manager.get(request);
